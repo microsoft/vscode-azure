@@ -4,8 +4,7 @@ packages:
   - extensions/vscode-azure
 
 minimumReleaseAge: 10080 # One week in minutes
-minimumReleaseAgeExclude:
-  - "@microsoft/vscode-azext-eng"
+minimumReleaseAgeExclude: []
 
 # Normalizes Azure Artifacts feed resolutions so the lockfile stays registry-agnostic
 pnpmfile: scripts/pnpmfile.mjs
