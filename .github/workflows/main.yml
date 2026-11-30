@@ -25,3 +25,4 @@ jobs:
     uses: microsoft/vscode-azuretools/.github/workflows/jobs.yml@main
     with:
       package_manager: pnpm
+      registry: https://packagefeedproxy.microsoft.io/npm/

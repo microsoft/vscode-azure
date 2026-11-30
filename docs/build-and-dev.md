@@ -13,6 +13,26 @@ pnpm install
 
 This runs the `postinstall` script automatically.
 
+### Package registry
+
+The repository does not check in an `.npmrc`, so installs use whichever registry your own configuration points at. `pnpm-lock.yaml` records no tarball URLs, so the same lockfile installs from any npm-compatible registry:
+
+| Environment | Registry | Configured by |
+| --- | --- | --- |
+| Local development (Microsoft) | `https://packagefeedproxy.microsoft.io/npm/` | Your global pnpm config (see below) |
+| GitHub Actions | `https://packagefeedproxy.microsoft.io/npm/` | The `registry` input in `.github/workflows/main.yml` |
+| Azure DevOps (`.config/*.yml`) | The internal `azcode` Azure Artifacts feed | The shared pipeline template writes an authenticated build-time `.npmrc` |
+
+To use the proxy locally, set it once in your global pnpm config:
+
+```bash
+pnpm config set registry https://packagefeedproxy.microsoft.io/npm/ --global
+```
+
+Don't add a checked-in `.npmrc`: the Azure DevOps template defers to a checked-in `.npmrc` and would stop using the internal feed.
+
+The proxy returns load-balanced tarball URLs and, for some packages, only a SHA-1 integrity. `scripts/pnpmfile.mjs` normalizes both whenever pnpm resolves dependencies, so a lockfile updated through the proxy is identical to one updated against public npm. Corepack does not read pnpm config and cannot download pnpm through the proxy, so it still bootstraps pnpm itself from public npm.
+
 ## Monorepo Structure
 
 The project uses pnpm workspaces, defined in `pnpm-workspace.yaml`:
