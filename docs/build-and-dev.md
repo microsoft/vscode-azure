@@ -23,20 +23,33 @@ The repository does not check in an `.npmrc`, so installs use whichever registry
 | External contributors and GitHub Actions | Public npm (`https://registry.npmjs.org/`) | Nothing; this is the default |
 | Azure DevOps (`.config/*.yml`) | The internal `azcode` feed | The shared pipeline template writes an authenticated build-time `.npmrc` |
 
-Microsoft developers should point their user-level `~/.npmrc` (`%USERPROFILE%\.npmrc` on Windows), which both npm and pnpm read, at the feed:
+Microsoft developers authenticate with a pnpm `tokenHelper` that asks the [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli) for a fresh feed token on every run, so there is no stored token to expire. Once per machine, with the Azure CLI installed and `az login` done:
 
-```ini
-registry=https://devdiv.pkgs.visualstudio.com/DevDiv/_packaging/azcode/npm/registry/
-```
+1. Create a token script. pnpm runs `tokenHelper` as a bare executable path without arguments, so the `az` command lives in the script.
 
-Then, once per machine, install the [Azure Artifacts npm credential provider](https://github.com/microsoft/artifacts-credprovider) from its anonymous public feed and use it to sign in:
+   Windows, e.g. `%USERPROFILE%\azcode-token.cmd`:
 
-```bash
-npm install --global @microsoft/artifacts-npm-credprovider --registry https://pkgs.dev.azure.com/artifacts-public/PublicTools/_packaging/AzureArtifacts/npm/registry/
-artifacts-npm-credprovider -c ~/.npmrc
-```
+   ```bat
+   @az account get-access-token --tenant 72f988bf-86f1-41af-91ab-2d7cd011db47 --resource 499b84ac-1321-427f-aa17-267ca6975798 --query accessToken -o tsv
+   ```
 
-The second command signs in with your Microsoft account (silently on Windows) and writes a feed token into the user-level `.npmrc` (on Windows PowerShell, use `-c $HOME\.npmrc`). The token expires, so re-run `artifacts-npm-credprovider -c ~/.npmrc` if installs start failing with `401 Unauthorized`.
+   macOS/Linux, e.g. `~/azcode-token.sh` (then `chmod +x ~/azcode-token.sh`):
+
+   ```sh
+   #!/bin/sh
+   exec az account get-access-token --tenant 72f988bf-86f1-41af-91ab-2d7cd011db47 --resource 499b84ac-1321-427f-aa17-267ca6975798 --query accessToken -o tsv
+   ```
+
+   `--tenant` pins the Microsoft tenant; `499b84ac-...` is the Azure DevOps resource ID.
+
+2. Point your user-level `~/.npmrc` (`%USERPROFILE%\.npmrc` on Windows) at the feed and the script, using the script's absolute path:
+
+   ```ini
+   registry=https://devdiv.pkgs.visualstudio.com/DevDiv/_packaging/azcode/npm/registry/
+   //devdiv.pkgs.visualstudio.com/DevDiv/_packaging/azcode/npm/registry/:tokenHelper=C:\Users\<you>\azcode-token.cmd
+   ```
+
+pnpm accepts `tokenHelper` only from user-level configuration. It is a pnpm setting; the npm CLI ignores it. If installs fail with `401 Unauthorized`, run the script directly: it should print a token, and if it fails, `az login --tenant 72f988bf-86f1-41af-91ab-2d7cd011db47` fixes it.
 
 Don't add a checked-in `.npmrc`: it would force external contributors and GitHub Actions onto a feed they can't authenticate to, and the Azure DevOps template defers to a checked-in `.npmrc`.
 
