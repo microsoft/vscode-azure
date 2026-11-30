@@ -7,7 +7,7 @@ minimumReleaseAge: 10080 # One week in minutes
 minimumReleaseAgeExclude:
   - "@microsoft/vscode-azext-eng"
 
-# Normalizes packagefeedproxy.microsoft.io resolutions so the lockfile stays registry-agnostic
+# Normalizes Azure Artifacts feed resolutions so the lockfile stays registry-agnostic
 pnpmfile: scripts/pnpmfile.mjs
 
 allowBuilds:

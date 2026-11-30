@@ -25,7 +25,3 @@ jobs:
     uses: microsoft/vscode-azuretools/.github/workflows/jobs.yml@main
     with:
       package_manager: pnpm
-      # packagefeedproxy delays packages by 7 days, so our own @microsoft packages come straight from npm
-      npmrc: |
-        registry=https://packagefeedproxy.microsoft.io/npm/
-        @microsoft:registry=https://registry.npmjs.org/

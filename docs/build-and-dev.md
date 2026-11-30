@@ -15,26 +15,25 @@ This runs the `postinstall` script automatically.
 
 ### Package registry
 
-The repository does not check in an `.npmrc`, so installs use whichever registry your own configuration points at. `pnpm-lock.yaml` records no tarball URLs, so the same lockfile installs from any npm-compatible registry:
+The repository does not check in an `.npmrc`, so installs use whichever registry your own configuration points at. `pnpm-lock.yaml` records no tarball URLs, so the same lockfile installs from either registry:
 
 | Environment | Registry | Configured by |
 | --- | --- | --- |
-| Local development (Microsoft) | `https://packagefeedproxy.microsoft.io/npm/`, with `@microsoft/*` from public npm | Your user-level `~/.npmrc` (see below) |
-| GitHub Actions | `https://packagefeedproxy.microsoft.io/npm/`, with `@microsoft/*` from public npm | The `npmrc` input in `.github/workflows/main.yml` |
-| Azure DevOps (`.config/*.yml`) | The internal `azcode` Azure Artifacts feed | The shared pipeline template writes an authenticated build-time `.npmrc` |
+| Microsoft developers | The internal [`azcode`](https://devdiv.visualstudio.com/DevDiv/_artifacts/feed/azcode) Azure Artifacts feed | Your user-level `~/.npmrc` (see below) |
+| External contributors and GitHub Actions | Public npm (`https://registry.npmjs.org/`) | Nothing; this is the default |
+| Azure DevOps (`.config/*.yml`) | The internal `azcode` feed | The shared pipeline template writes an authenticated build-time `.npmrc` |
 
-The proxy only serves package versions that are at least 7 days old. The `@microsoft` scope is routed to public npm so the team's own packages (e.g. `@microsoft/vscode-azext-eng`) are available as soon as they are published.
-
-To use the proxy locally, add these lines to your user-level `~/.npmrc` (`%USERPROFILE%\.npmrc` on Windows), which both npm and pnpm read:
+Microsoft developers should point their user-level `~/.npmrc` (`%USERPROFILE%\.npmrc` on Windows), which both npm and pnpm read, at the feed:
 
 ```ini
-registry=https://packagefeedproxy.microsoft.io/npm/
-@microsoft:registry=https://registry.npmjs.org/
+registry=https://devdiv.pkgs.visualstudio.com/DevDiv/_packaging/azcode/npm/registry/
 ```
 
-Don't add a checked-in `.npmrc`: the Azure DevOps template defers to a checked-in `.npmrc` and would stop using the internal feed.
+Then add credentials for it by following the feed's **Connect to feed** > **npm** instructions (e.g. `vsts-npm-auth -config <path-to-user-npmrc>` on Windows). The tokens expire, so re-run that step if installs start failing with `401 Unauthorized`.
 
-The proxy returns load-balanced tarball URLs and, for some packages, only a SHA-1 integrity. `scripts/pnpmfile.mjs` normalizes both whenever pnpm resolves dependencies, so a lockfile updated through the proxy is identical to one updated against public npm. Corepack does not read pnpm config and cannot download pnpm through the proxy, so it still bootstraps pnpm itself from public npm.
+Don't add a checked-in `.npmrc`: it would force external contributors and GitHub Actions onto a feed they can't authenticate to, and the Azure DevOps template defers to a checked-in `.npmrc`.
+
+Azure Artifacts returns feed-specific tarball URLs and, for some packages, only a SHA-1 integrity. `scripts/pnpmfile.mjs` normalizes both whenever pnpm resolves dependencies, so a lockfile updated through the feed is identical to one updated against public npm.
 
 ## Monorepo Structure
 
