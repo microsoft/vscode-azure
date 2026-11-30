@@ -4,16 +4,33 @@
  *--------------------------------------------------------------------------------------------*/
 
 /**
- * Keeps `pnpm-lock.yaml` identical whether dependencies resolve through public npm or the
- * internal Azure Artifacts feed (see `docs/build-and-dev.md`, Package registry). For packages
- * resolved through the feed, this drops the feed-specific tarball URL, and replaces the SHA-1
- * integrity the feed often reports with the stronger one already in the lockfile, if any.
+ * Selects the package registry for this repository and keeps `pnpm-lock.yaml` identical whether
+ * dependencies resolve through public npm or the internal Azure Artifacts feed (see
+ * `docs/build-and-dev.md`, Package registry).
  */
 
 import { readFileSync } from 'fs';
 
+const AZCODE_REGISTRY = 'https://devdiv.pkgs.visualstudio.com/DevDiv/_packaging/azcode/npm/registry/';
+
+/**
+ * Uses the `azcode` feed when the user's configuration has a `tokenHelper` for it, and otherwise
+ * leaves the configured registry alone.
+ */
+function updateConfig(config) {
+    if (config.configByUri?.[AZCODE_REGISTRY.replace(/^https:/, '')]?.['@']?.tokenHelper) {
+        config.registry = AZCODE_REGISTRY;
+        config.registriesByScope = { ...config.registriesByScope, default: AZCODE_REGISTRY };
+    }
+    return config;
+}
+
 const FEED_TARBALL = /^https:\/\/[^/]*pkgs\.(?:visualstudio\.com|dev\.azure\.com)\/.*\/_packaging\//;
 
+/**
+ * For packages resolved through the feed, drops the feed-specific tarball URL, and replaces the
+ * SHA-1 integrity the feed often reports with the stronger one already in the lockfile, if any.
+ */
 function afterAllResolved(lockfile) {
     let committed;
     for (const [key, pkg] of Object.entries(lockfile.packages ?? {})) {
@@ -34,4 +51,4 @@ function afterAllResolved(lockfile) {
     return lockfile;
 }
 
-export const hooks = { afterAllResolved };
+export const hooks = { updateConfig, afterAllResolved };
