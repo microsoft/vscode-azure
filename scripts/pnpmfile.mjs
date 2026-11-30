@@ -15,66 +15,80 @@
  *    anyone without feed credentials cannot download. The field is deleted; pnpm then derives
  *    the standard tarball URL from whichever registry is configured at install time.
  * 2. Some packages lack `dist.integrity` and only carry a SHA-1 `shasum`, which pnpm records as
- *    a `sha1-` integrity. Those tarballs are downloaded from public npm, checked against the
- *    SHA-1, and their integrity is upgraded to the SHA-512 that public npm would have recorded.
- *    Packages that are not on public npm keep their SHA-1 integrity.
+ *    a `sha1-` integrity. When the committed lockfile already has a stronger integrity for the
+ *    same `name@version`, that integrity is kept so the lockfile does not churn between
+ *    registries. Packages first resolved through the feed keep SHA-1; pnpm still verifies
+ *    their tarballs against it on every install.
  *
  * Only runs when pnpm resolves dependencies (e.g. `pnpm install`, `pnpm add`); frozen installs
  * (`pnpm ci`, `--frozen-lockfile`) do not invoke it.
  */
 
-import { createHash } from 'crypto';
+import * as fs from 'fs';
+import { fileURLToPath } from 'url';
 
-/** Captures the registry-relative `<name>/-/<file>.tgz` path of an Azure Artifacts tarball URL. */
-const AZURE_ARTIFACTS_TARBALL = /^https:\/\/(?:[^/]+\.)?(?:pkgs\.visualstudio\.com|pkgs\.dev\.azure\.com)\/.*?\/_packaging\/[^/]+\/npm\/registry\/(.+)$/;
-const PUBLIC_REGISTRY = 'https://registry.npmjs.org/';
+/** Matches an Azure Artifacts npm tarball URL. */
+const AZURE_ARTIFACTS_TARBALL = /^https:\/\/(?:[^/]+\.)?(?:pkgs\.visualstudio\.com|pkgs\.dev\.azure\.com)\/.*?\/_packaging\/[^/]+\/npm\/registry\/.+$/;
 const SHA1_PREFIX = 'sha1-';
-const MAX_CONCURRENT_DOWNLOADS = 8;
-
+const LOCKFILE_PATH = fileURLToPath(new URL('../pnpm-lock.yaml', import.meta.url));
 /**
- * Downloads `tarball` and returns its SHA-512 integrity, after verifying the bytes match the
- * SHA-1 integrity pnpm resolved. Returns `undefined` if the tarball is not available.
+ * Reads the `name@version` -> integrity map from the committed `pnpm-lock.yaml`, without a YAML
+ * parser: pnpm writes each `packages` entry as a two-space-indented key followed by a
+ * `resolution: {integrity: ...}` line.
  */
-async function toSha512Integrity(tarball, sha1Integrity) {
-    const response = await fetch(tarball);
-    if (!response.ok) {
-        console.warn(`pnpmfile: keeping SHA-1 integrity; could not download ${tarball} (HTTP ${response.status})`);
-        return undefined;
+function readLockfileIntegrities() {
+    const integrities = new Map();
+    let text;
+    try {
+        text = fs.readFileSync(LOCKFILE_PATH, 'utf8');
+    } catch {
+        return integrities;
     }
 
-    const bytes = Buffer.from(await response.arrayBuffer());
-    const actualSha1 = SHA1_PREFIX + createHash('sha1').update(bytes).digest('base64');
-    if (actualSha1 !== sha1Integrity) {
-        throw new Error(`pnpmfile: ${tarball} does not match its registry SHA-1 (expected ${sha1Integrity}, got ${actualSha1})`);
+    let inPackages = false;
+    let key;
+    for (const line of text.split(/\r?\n/)) {
+        if (/^\S/.test(line)) {
+            inPackages = line === 'packages:';
+            key = undefined;
+            continue;
+        }
+        if (!inPackages) {
+            continue;
+        }
+        const keyMatch = /^ {2}'?([^'\s][^']*?)'?:\s*$/.exec(line);
+        if (keyMatch) {
+            key = keyMatch[1];
+            continue;
+        }
+        const integrityMatch = /^ {4}resolution: \{integrity: ([^,}\s]+)/.exec(line);
+        if (key && integrityMatch) {
+            integrities.set(key, integrityMatch[1]);
+            key = undefined;
+        }
     }
-
-    return 'sha512-' + createHash('sha512').update(bytes).digest('base64');
+    return integrities;
 }
 
 async function afterAllResolved(lockfile) {
-    const sha1Resolutions = [];
-    for (const pkg of Object.values(lockfile.packages ?? {})) {
+    let previousIntegrities;
+    for (const [key, pkg] of Object.entries(lockfile.packages ?? {})) {
         const resolution = pkg?.resolution;
-        const match = AZURE_ARTIFACTS_TARBALL.exec(resolution?.tarball ?? '');
-        if (!match) {
+        if (!resolution) {
             continue;
         }
-
-        if (resolution.integrity?.startsWith(SHA1_PREFIX)) {
-            sha1Resolutions.push({ resolution, tarball: PUBLIC_REGISTRY + match[1] });
+        if (AZURE_ARTIFACTS_TARBALL.test(resolution.tarball ?? '')) {
+            delete resolution.tarball;
         }
-        delete resolution.tarball;
+        if (resolution.integrity?.startsWith(SHA1_PREFIX) && !resolution.tarball && !resolution.type) {
+            previousIntegrities ??= readLockfileIntegrities();
+            // In-memory keys carry a peer suffix, e.g. `a@1.0.0(b@2.0.0)`; `packages:` keys do not.
+            const previous = previousIntegrities.get(key.replace(/\(.*$/, ''));
+            if (previous && !previous.startsWith(SHA1_PREFIX)) {
+                resolution.integrity = previous;
+            }
+        }
     }
-
-    let next = 0;
-    const worker = async () => {
-        while (next < sha1Resolutions.length) {
-            const { resolution, tarball } = sha1Resolutions[next++];
-            resolution.integrity = (await toSha512Integrity(tarball, resolution.integrity)) ?? resolution.integrity;
-        }
-    };
-    await Promise.all(Array.from({ length: Math.min(MAX_CONCURRENT_DOWNLOADS, sha1Resolutions.length) }, worker));
-
     return lockfile;
 }
 

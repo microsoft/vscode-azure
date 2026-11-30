@@ -29,11 +29,18 @@ Microsoft developers should point their user-level `~/.npmrc` (`%USERPROFILE%\.n
 registry=https://devdiv.pkgs.visualstudio.com/DevDiv/_packaging/azcode/npm/registry/
 ```
 
-Then add credentials for it by following the feed's **Connect to feed** > **npm** instructions (e.g. `vsts-npm-auth -config <path-to-user-npmrc>` on Windows). The tokens expire, so re-run that step if installs start failing with `401 Unauthorized`.
+Then, once per machine, install the [Azure Artifacts npm credential provider](https://github.com/microsoft/artifacts-credprovider) from its anonymous public feed and use it to sign in:
+
+```bash
+npm install --global @microsoft/artifacts-npm-credprovider --registry https://pkgs.dev.azure.com/artifacts-public/PublicTools/_packaging/AzureArtifacts/npm/registry/
+artifacts-npm-credprovider -c ~/.npmrc
+```
+
+The second command signs in with your Microsoft account (silently on Windows) and writes a feed token into the user-level `.npmrc` (on Windows PowerShell, use `-c $HOME\.npmrc`). The token expires, so re-run `artifacts-npm-credprovider -c ~/.npmrc` if installs start failing with `401 Unauthorized`.
 
 Don't add a checked-in `.npmrc`: it would force external contributors and GitHub Actions onto a feed they can't authenticate to, and the Azure DevOps template defers to a checked-in `.npmrc`.
 
-Azure Artifacts returns feed-specific tarball URLs and, for some packages, only a SHA-1 integrity. `scripts/pnpmfile.mjs` normalizes both whenever pnpm resolves dependencies, so a lockfile updated through the feed is identical to one updated against public npm.
+Azure Artifacts returns feed-specific tarball URLs and, for some packages, only a SHA-1 integrity. Whenever pnpm resolves dependencies, `scripts/pnpmfile.mjs` removes the feed URLs and keeps the integrity already recorded in `pnpm-lock.yaml` for the same package version, so updating the lockfile through the feed doesn't rewrite existing entries.
 
 ## Monorepo Structure
 

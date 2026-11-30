@@ -42,7 +42,7 @@ overrides:
   minimatch: ^11.0.2
   mocha: ^12.0.3
 
-pnpmfileChecksum: sha256-xMs+BBk1p6BCkwq+sB1ibzkDbxB06vt/xU5mT8kM3xg=
+pnpmfileChecksum: sha256-GpF6dPz/AVHCQdSZqs/w8vNod4/Hh25ilgq+lW0sh7Q=
 
 patchedDependencies:
   tsx@4.23.15: 0e3cbbe0e25b11172e3f12921f34ad4909b14c9a050340549ef21a4db83c22b7
