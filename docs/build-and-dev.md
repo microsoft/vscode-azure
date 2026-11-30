@@ -19,11 +19,11 @@ The repository does not check in an `.npmrc`, so installs use whichever registry
 
 | Environment | Registry | Configured by |
 | --- | --- | --- |
-| Microsoft developers | The internal [`azcode`](https://devdiv.visualstudio.com/DevDiv/_artifacts/feed/azcode) Azure Artifacts feed | A `tokenHelper` in `~/.npmrc` (see below), which `scripts/pnpmfile.mjs` detects |
+| Microsoft developers | The internal [`azcode`](https://devdiv.visualstudio.com/DevDiv/_artifacts/feed/azcode) Azure Artifacts feed | A `tokenHelper` in pnpm's global config (see below), which `scripts/pnpmfile.mjs` detects |
 | External contributors and GitHub Actions | Public npm (`https://registry.npmjs.org/`) | Nothing; this is the default |
 | Azure DevOps (`.config/*.yml`) | The internal `azcode` feed | The shared pipeline template writes an authenticated build-time `.npmrc` |
 
-Microsoft developers authenticate with a pnpm `tokenHelper` that asks the [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli) for a fresh feed token on every run, so there is no stored token to expire. When the `azcode` feed has a `tokenHelper`, the `updateConfig` hook in `scripts/pnpmfile.mjs` switches pnpm to `azcode`, only within this repository; everywhere else, pnpm and npm keep the registry in `~/.npmrc`. Once per machine, with the Azure CLI installed and `az login` done:
+Microsoft developers authenticate with a pnpm `tokenHelper` that asks the [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli) for a fresh feed token on every run, so there is no stored token to expire. When the `azcode` feed has a `tokenHelper`, the `updateConfig` hook in `scripts/pnpmfile.mjs` switches pnpm to `azcode`, only within this repository; everywhere else, pnpm and npm keep the registry configured in `~/.npmrc`. Once per machine, with the Azure CLI installed and `az login` done:
 
 1. Point npm at a registry reachable from the corporate network, and install pnpm:
 
@@ -34,34 +34,21 @@ Microsoft developers authenticate with a pnpm `tokenHelper` that asks the [Azure
 
    This proxy holds new versions for 7 days, which is fine for installing pnpm and for other projects, but not for this repository, which consumes packages as soon as they are published.
 
-2. Create a token script. pnpm runs `tokenHelper` as a bare executable path without arguments, so the `az` command lives in the script.
+2. From the root of a clone you intend to keep, point pnpm's `tokenHelper` for `azcode` at the repository's token script. pnpm needs the script's absolute path, so if you later move or delete that clone, rerun this from another one.
 
-   Windows, e.g. `%USERPROFILE%\azcode-token.cmd`:
-
-   ```bat
-   @az account get-access-token --tenant 72f988bf-86f1-41af-91ab-2d7cd011db47 --resource 499b84ac-1321-427f-aa17-267ca6975798 --query accessToken -o tsv
-   ```
-
-   macOS/Linux, e.g. `~/azcode-token.sh` (then `chmod +x ~/azcode-token.sh`):
-
-   ```sh
-   #!/bin/sh
-   exec az account get-access-token --tenant 72f988bf-86f1-41af-91ab-2d7cd011db47 --resource 499b84ac-1321-427f-aa17-267ca6975798 --query accessToken -o tsv
-   ```
-
-   `--tenant` pins the Microsoft tenant; `499b84ac-...` is the Azure DevOps resource ID.
-
-3. Add the `tokenHelper` to `~/.npmrc`, using the script's absolute path (e.g. `C:\Users\<you>\azcode-token.cmd` or `/home/<you>/azcode-token.sh`). `npm config set` rejects this key, so append the line directly:
+   Windows (PowerShell):
 
    ```powershell
-   Add-Content ~\.npmrc '//devdiv.pkgs.visualstudio.com/DevDiv/_packaging/azcode/npm/registry/:tokenHelper=C:\Users\<you>\azcode-token.cmd'
+   pnpm config set -g //devdiv.pkgs.visualstudio.com/DevDiv/_packaging/azcode/npm/registry/:tokenHelper "$PWD\scripts\azcode-token.cmd"
    ```
+
+   macOS/Linux:
 
    ```sh
-   echo "//devdiv.pkgs.visualstudio.com/DevDiv/_packaging/azcode/npm/registry/:tokenHelper=$HOME/azcode-token.sh" >> ~/.npmrc
+   pnpm config set -g //devdiv.pkgs.visualstudio.com/DevDiv/_packaging/azcode/npm/registry/:tokenHelper "$PWD/scripts/azcode-token.sh"
    ```
 
-`tokenHelper` is a pnpm setting that pnpm accepts only from user-level configuration; npm ignores it with an `Unknown user config` warning. pnpm downloads its own pinned version before loading the hook, so that download comes from the registry in `~/.npmrc`. If installs fail with `401 Unauthorized`, run the script directly: it should print a token, and if it fails, `az login --tenant 72f988bf-86f1-41af-91ab-2d7cd011db47` fixes it.
+This writes pnpm's global `auth.ini`, which npm doesn't read; `tokenHelper` is a pnpm setting that pnpm accepts only from user-level configuration. The scripts (`scripts/azcode-token.cmd` and `scripts/azcode-token.sh`) print a token from `az account get-access-token` for the Microsoft tenant and the Azure DevOps resource. pnpm downloads its own pinned version before loading the hook, so that download comes from the registry in `~/.npmrc`. If installs fail with `401 Unauthorized`, run the script directly: it should print a token, and if it fails, `az login --tenant 72f988bf-86f1-41af-91ab-2d7cd011db47` fixes it.
 
 Don't add a checked-in `.npmrc`: it would force external contributors and GitHub Actions onto a feed they can't authenticate to, and the Azure DevOps template defers to a checked-in `.npmrc`.
 
