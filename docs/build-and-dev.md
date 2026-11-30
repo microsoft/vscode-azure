@@ -19,14 +19,17 @@ The repository does not check in an `.npmrc`, so installs use whichever registry
 
 | Environment | Registry | Configured by |
 | --- | --- | --- |
-| Local development (Microsoft) | `https://packagefeedproxy.microsoft.io/npm/` | Your global pnpm config (see below) |
-| GitHub Actions | `https://packagefeedproxy.microsoft.io/npm/` | The `registry` input in `.github/workflows/main.yml` |
+| Local development (Microsoft) | `https://packagefeedproxy.microsoft.io/npm/`, with `@microsoft/*` from public npm | Your user-level `~/.npmrc` (see below) |
+| GitHub Actions | `https://packagefeedproxy.microsoft.io/npm/`, with `@microsoft/*` from public npm | The `npmrc` input in `.github/workflows/main.yml` |
 | Azure DevOps (`.config/*.yml`) | The internal `azcode` Azure Artifacts feed | The shared pipeline template writes an authenticated build-time `.npmrc` |
 
-To use the proxy locally, set it once in your global pnpm config:
+The proxy only serves package versions that are at least 7 days old. The `@microsoft` scope is routed to public npm so the team's own packages (e.g. `@microsoft/vscode-azext-eng`) are available as soon as they are published.
 
-```bash
-pnpm config set registry https://packagefeedproxy.microsoft.io/npm/ --global
+To use the proxy locally, add these lines to your user-level `~/.npmrc` (`%USERPROFILE%\.npmrc` on Windows), which both npm and pnpm read:
+
+```ini
+registry=https://packagefeedproxy.microsoft.io/npm/
+@microsoft:registry=https://registry.npmjs.org/
 ```
 
 Don't add a checked-in `.npmrc`: the Azure DevOps template defers to a checked-in `.npmrc` and would stop using the internal feed.
