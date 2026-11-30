@@ -9,7 +9,7 @@
  * `docs/build-and-dev.md`, Package registry).
  */
 
-import { readFileSync } from 'fs';
+import { existsSync, readFileSync } from 'fs';
 
 const AZCODE_REGISTRY = 'https://devdiv.pkgs.visualstudio.com/DevDiv/_packaging/azcode/npm/registry/';
 
@@ -26,6 +26,7 @@ function updateConfig(config) {
 }
 
 const FEED_TARBALL = /^https:\/\/[^/]*pkgs\.(?:visualstudio\.com|dev\.azure\.com)\/.*\/_packaging\//;
+const LOCKFILE = new URL('../pnpm-lock.yaml', import.meta.url);
 
 /**
  * For packages resolved through the feed, drops the feed-specific tarball URL, and replaces the
@@ -40,7 +41,7 @@ function afterAllResolved(lockfile) {
         }
         if (resolution.integrity?.startsWith('sha1-')) {
             // `packages:` entries in the committed lockfile, e.g. `  'a@1.0.0':\n    resolution: {integrity: sha512-...}`
-            committed ??= readFileSync(new URL('../pnpm-lock.yaml', import.meta.url), 'utf8');
+            committed ??= existsSync(LOCKFILE) ? readFileSync(LOCKFILE, 'utf8') : '';
             const name = key.replace(/\(.*$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
             const match = new RegExp(`^ {2}'?${name}'?:\\r?\\n {4}resolution: \\{integrity: (sha(?:256|384|512)-[^,}\\s]+)`, 'm').exec(committed);
             if (match) {

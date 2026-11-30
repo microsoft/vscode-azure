@@ -34,7 +34,7 @@ Microsoft developers authenticate with a pnpm `tokenHelper` that asks the [Azure
 
    This proxy holds new versions for 7 days, which is fine for installing pnpm and for other projects, but not for this repository, which consumes packages as soon as they are published.
 
-2. From the root of a clone you intend to keep, point pnpm's `tokenHelper` for `azcode` at the repository's token script. pnpm needs the script's absolute path, so if you later move or delete that clone, rerun this from another one.
+2. From the root of a clone you intend to keep, point pnpm's `tokenHelper` for `azcode` at the repository's token script. pnpm needs the script's absolute path, so if you later move or delete that clone, rerun this from another one. pnpm splits the `tokenHelper` value on whitespace, so the path must not contain spaces; if your clone's path does (e.g. `C:\Users\Jane Doe\...`), copy the script to a path without spaces and point `tokenHelper` there instead.
 
    Windows (PowerShell):
 
