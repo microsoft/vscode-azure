@@ -137,7 +137,7 @@ separate issue, is the tracking surface for the other deferred families.
 | FUNC-038 | Event Grid mock request | Drop | Absent | D2 |
 | FUNC-039 | Open walkthrough | Drop | Absent | D2 |
 | FUNC-040 | Hidden walkthrough | Drop | Absent | D2 |
-| FUNC-041 | Execute function | Migrate | HTTP POST to actual route; non-HTTP admin submission | `commands/functions/ExecuteFunction.ts`; `FunctionUrlResolver`; `FunctionsHostClient.invokeHttp/invoke` |
+| FUNC-041 | Execute function | Migrate | HTTP request with the trigger's configured method (no body for GET/HEAD) to actual route; non-HTTP admin submission | `commands/functions/ExecuteFunction.ts`; `FunctionUrlResolver`; `FunctionsHostClient.invokeHttp/invoke` |
 | FUNC-042 | Copy function URL | Migrate | Local and remote, fresh metadata | `commands/functions/CopyFunctionUrl.ts`; `functions/FunctionUrlResolver.ts` |
 | FUNC-043 | Enable function | Migrate | Local/remote settings edit | `SetFunctionState` registered with `false`; `LocalFunctionSettings`; `WebAppSettingsAdapter` |
 | FUNC-044 | Disable function | Migrate | Local/remote settings edit | `SetFunctionState` registered with `true`; same writers |

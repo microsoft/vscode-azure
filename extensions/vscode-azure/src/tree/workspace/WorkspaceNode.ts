@@ -3,6 +3,7 @@
  *  Licensed under the MIT License. See LICENSE.md in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import type { FunctionsHttpMethod } from '@microsoft/vscode-azure-azutils';
 import type * as vscode from 'vscode';
 
 /**
@@ -90,6 +91,8 @@ export interface LocalFunctionNode extends WorkspaceNodeBase {
     readonly functionName: string;
     readonly triggerKind: string;
     readonly authLevel?: string;
+    /** Method used to execute an HTTP trigger; absent for other triggers. */
+    readonly httpMethod?: FunctionsHttpMethod;
     readonly isDisabled: boolean;
 }
 

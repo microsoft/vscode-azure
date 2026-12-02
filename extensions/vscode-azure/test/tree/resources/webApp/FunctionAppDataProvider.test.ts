@@ -6,7 +6,7 @@
 import { AppServiceLogicalType, AzureListingCache, AzureNodeId, LogicAppLogicalType, type ConcreteAzureNode, type FunctionEnvelope, type Site } from '@microsoft/vscode-azure-azutils';
 import { createMockAzureListingFetcher, createMockWebAppClient, makeFunctionEnvelope, type MockWebAppClientOptions } from '@microsoft/vscode-azure-azutils/testing';
 import { collectPages, DataItemTree, type Page } from '@microsoft/vscode-azure-utils';
-import { createTestActionExecutor, pagesOf, rejectingAsyncIterable } from '@microsoft/vscode-azure-utils/testing';
+import { createTestActionExecutor, ManualTimers, pagesOf, rejectingAsyncIterable } from '@microsoft/vscode-azure-utils/testing';
 import { mock } from 'node:test';
 import { RefreshResourcesView } from '../../../../src/commands/tree/RefreshResourcesView';
 import type { ManagedCommand } from '../../../../src/commands/ManagedCommand';
@@ -165,6 +165,40 @@ describe('FunctionAppDataProvider (unit)', () => {
         const { provider } = setup();
         const pages = await collectPages(await provider.getChildren(makeFunctionAppFunctions()));
         expect(pages).to.deep.equal([{ items: [], hasMore: false }]);
+    });
+
+    describe('while the app is warming up', () => {
+        const timers = new ManualTimers();
+        beforeEach(() => { timers.enable(); });
+        afterEach(() => { timers.reset(); });
+
+        const warmUp = () => pagesOf([makeFunctionEnvelope({ name: 'MyFuncApp/WarmUp' })]);
+
+        it('lists again after a WarmUp-only listing and shows the real functions', async () => {
+            const { provider, client } = setup({ functions: [makeFunctionEnvelope({ name: 'MyFuncApp/Http' })] });
+            client.webApps.listFunctions.mock.mockImplementationOnce(warmUp);
+            const pending = collectPages(await provider.getChildren(makeFunctionAppFunctions()));
+            await timers.whenScheduled();
+            timers.tick(10_000);
+            const pages = await pending;
+            expect(pages.flatMap(page => page.items).filter(isFunctionAppFunction).map(fn => fn.functionName)).to.deep.equal(['Http']);
+            expect(client.webApps.listFunctions.mock.callCount()).to.equal(2);
+        });
+
+        it('stops after three WarmUp-only listings and shows an error child', async () => {
+            const { provider, client } = setup();
+            client.webApps.listFunctions.mock.mockImplementation(warmUp);
+            const pending = collectPages(await provider.getChildren(makeFunctionAppFunctions()));
+            await timers.whenScheduled();
+            timers.tick(10_000);
+            await timers.whenScheduled();
+            timers.tick(20_000);
+            const [page] = await pending;
+            expect(page.items).to.have.lengthOf(1);
+            expect(page.items[0]).to.include({ virtualType: FunctionAppVirtualTypes.Invalid, kind: 'functions' });
+            expect(client.webApps.listFunctions.mock.callCount()).to.equal(3);
+            expect(timers.hasPending).to.be.false;
+        });
     });
 
     it('refreshes an invalid app through the shared tree and recovers its children in place', async () => {

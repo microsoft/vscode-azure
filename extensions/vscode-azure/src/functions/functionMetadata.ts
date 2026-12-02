@@ -3,6 +3,7 @@
  *  Licensed under the MIT License. See LICENSE.md in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import { FunctionsHttpMethods, type FunctionsHttpMethod } from '@microsoft/vscode-azure-azutils';
 import { ExternalError, type IVsCode } from '@microsoft/vscode-azure-utils';
 import * as z from 'zod/mini';
 
@@ -10,6 +11,11 @@ import * as z from 'zod/mini';
 export interface FunctionMetadata {
     readonly triggerKind: string;
     readonly authLevel?: string;
+    /**
+     * Method used to execute an HTTP trigger: `POST` when the binding allows it, otherwise its first
+     * recognized method, and `POST` when it lists none. Absent for non-HTTP triggers.
+     */
+    readonly httpMethod?: FunctionsHttpMethod;
     readonly isDisabled: boolean;
 }
 
@@ -21,7 +27,18 @@ const FunctionConfigSchema = z.looseObject({
 const TriggerBindingSchema = z.looseObject({
     type: z.string().check(z.refine(type => type.toLowerCase().endsWith('trigger'))),
     authLevel: z.optional(z.unknown()),
+    methods: z.optional(z.unknown()),
 });
+
+function selectHttpMethod(methods: unknown): FunctionsHttpMethod {
+    const allowed = Array.isArray(methods)
+        ? methods.flatMap((value: unknown) => {
+            const method = typeof value === 'string' ? FunctionsHttpMethods.find(m => m === value.toUpperCase()) : undefined;
+            return method ? [method] : [];
+        })
+        : [];
+    return allowed.includes('POST') ? 'POST' : allowed.at(0) ?? 'POST';
+}
 
 /** Requires exactly one trigger and normalizes HTTP authentication and the metadata disable flag. */
 export function parseFunctionMetadata(code: IVsCode, config: unknown): FunctionMetadata {
@@ -37,10 +54,11 @@ export function parseFunctionMetadata(code: IVsCode, config: unknown): FunctionM
     if (triggers.length !== 1 || !trigger) {
         throw new ExternalError(code.l10n.t('Function metadata must include exactly one trigger binding.'));
     }
+    const http = trigger.type.toLowerCase() === 'httptrigger';
     return {
         triggerKind: trigger.type,
-        authLevel: trigger.type.toLowerCase() === 'httptrigger' && typeof trigger.authLevel === 'string'
-            ? trigger.authLevel.toLowerCase() : undefined,
+        authLevel: http && typeof trigger.authLevel === 'string' ? trigger.authLevel.toLowerCase() : undefined,
+        httpMethod: http ? selectHttpMethod(trigger.methods) : undefined,
         isDisabled: parsed.data.disabled === true,
     };
 }

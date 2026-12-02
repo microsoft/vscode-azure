@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See LICENSE.md in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { getResourceGroupName, IFunctionsHostClientProvider, IWebAppClientProvider } from '@microsoft/vscode-azure-azutils';
+import { getResourceGroupName, IFunctionsHostClientProvider, IWebAppClientProvider, type FunctionsHttpMethod } from '@microsoft/vscode-azure-azutils';
 import { ExternalError, ICodeContext, showMessage, showSmartInputBox, withDelayedProgress } from '@microsoft/vscode-azure-utils';
 import { inject, injectable } from 'inversify';
 import { IResourceSelector } from '../../tree/resources/ResourceSelector';
@@ -32,30 +32,30 @@ export class ExecuteFunction implements ManagedCommand {
         const local = this.local.resolve(key);
         if (local) {
             this.local.host(local);
-            const input = await this.prompt(local.functionName);
+            const input = await this.prompt(local.functionName, local.httpMethod);
             // Trust and host readiness can change while the input prompt is open.
             const { client } = this.local.host(local);
             if (local.triggerKind.toLowerCase() === 'httptrigger') {
-                const { url } = await this.urls.resolveLocal(local);
+                const { url, method } = await this.urls.resolveLocal(local);
                 const current = this.local.host(local);
-                await this.invoke(local.functionName, current.client.invokeHttp(url, input), true);
+                await this.invoke(local.functionName, current.client.invokeHttp(url, method, input), true);
             } else {
                 await this.invoke(local.functionName, client.invoke(local.functionName, input));
             }
             return;
         }
         const fn = await this.selector.selectVirtual({ key, canHandle: isFunctionAppFunction });
-        const input = await this.prompt(fn.functionName);
+        const input = await this.prompt(fn.functionName, fn.httpMethod);
         const app = fn.azureResource;
         const client = this.createClient(app.subscription);
         const group = getResourceGroupName(app.id);
         if (fn.triggerKind.toLowerCase() === 'httptrigger') {
-            const { url } = await this.urls.resolveRemote(fn, 'invoke');
+            const { url, method } = await this.urls.resolveRemote(fn, 'invoke');
             const host = this.createHost({
                 endpoint: url.origin,
                 getMasterKey: async () => (await client.webApps.listHostKeys(group, app.name)).masterKey ?? '',
             });
-            await this.invoke(fn.functionName, host.invokeHttp(url, input), true);
+            await this.invoke(fn.functionName, host.invokeHttp(url, method, input), true);
             return;
         }
         const site = await client.webApps.get(group, app.name);
@@ -69,8 +69,12 @@ export class ExecuteFunction implements ManagedCommand {
         await this.invoke(fn.functionName, host.invoke(fn.functionName, input));
     }
 
-    private prompt(name: string): Promise<string> {
-        return showSmartInputBox(this.ctx, {
+    /** Skips the prompt for HTTP methods that have no request body. */
+    private async prompt(name: string, httpMethod?: FunctionsHttpMethod): Promise<string> {
+        if (httpMethod === 'GET' || httpMethod === 'HEAD') {
+            return '';
+        }
+        return await showSmartInputBox(this.ctx, {
             title: this.ctx.code.l10n.t('Execute \'{0}\'', name),
             prompt: this.ctx.code.l10n.t('Enter the function input. Leave empty for no input.'),
             rememberRecent: false,

@@ -14,7 +14,7 @@ import { ConfirmProvisionStep } from '../../azd/wizard/ConfirmProvisionStep';
 import { CreateAzdEnvStep } from '../../azd/wizard/CreateAzdEnvStep';
 import { GenerateAzureYamlStep } from '../../azd/wizard/GenerateAzureYamlStep';
 import { IGenerateBicepStepFactory } from '../../azd/wizard/GenerateBicepStep';
-import { HydratableChooseLocationStep, HydratableChooseSubscriptionStep } from '../../azd/wizard/HydratableChooseSteps';
+import { HydratableChooseSubscriptionStep } from '../../azd/wizard/HydratableChooseSteps';
 import { HydrateAzdInfoStep } from '../../azd/wizard/HydrateAzdInfoStep';
 import { ProjectNameStep } from '../../azd/wizard/ProjectNameStep';
 import { SelectIacFolderStep } from '../../azd/wizard/SelectIacFolderStep';
@@ -23,6 +23,7 @@ import { IAzureViewDataTree, IWorkspaceViewDataTree } from '../../services';
 import { FunctionsProjectKeyPrefix, isFunctionsProjectNode } from '../../tree/workspace/WorkspaceNode';
 import type { ManagedCommand } from '../ManagedCommand';
 import type { CreateFunctionAppContext } from './CreateFunctionAppContext';
+import { ChooseFlexLocationStep } from './steps/ChooseFlexLocationStep';
 import { PickRuntimeStep } from './steps/PickRuntimeStep';
 
 /**
@@ -59,7 +60,7 @@ export class CreateFunctionApp implements ManagedCommand {
             get(SelectIacFolderStep),
             get(HydrateAzdInfoStep),
             get(HydratableChooseSubscriptionStep),
-            get(HydratableChooseLocationStep),
+            get(ChooseFlexLocationStep),
             get(ProjectNameStep),
             get(PickRuntimeStep),
             get(ConfirmProvisionStep),

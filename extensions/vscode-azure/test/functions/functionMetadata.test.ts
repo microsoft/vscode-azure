@@ -30,6 +30,22 @@ describe('Function metadata (unit)', () => {
         expect(parseFunctionMetadata(code, { bindings: [{ type: 'httpTrigger', authLevel: 1 }] }).authLevel).to.be.undefined;
     });
 
+    for (const { methods, expected } of [
+        { methods: ['get', 'POST'], expected: 'POST' },
+        { methods: ['Get', 'put'], expected: 'GET' },
+        { methods: ['connect', 1, 'head'], expected: 'HEAD' },
+        { methods: undefined, expected: 'POST' },
+        { methods: 'GET', expected: 'POST' },
+    ]) {
+        it(`selects ${expected} to execute an HTTP trigger allowing ${JSON.stringify(methods)}`, () => {
+            expect(parseFunctionMetadata(code, { bindings: [{ type: 'httpTrigger', methods }] }).httpMethod).to.equal(expected);
+        });
+    }
+
+    it('omits an HTTP method for other triggers', () => {
+        expect(parseFunctionMetadata(code, { bindings: [{ type: 'queueTrigger', methods: ['GET'] }] }).httpMethod).to.be.undefined;
+    });
+
     it('rejects missing bindings and absent or ambiguous triggers', () => {
         for (const config of [undefined, null, {}, { bindings: 'invalid' }]) {
             expect(() => parseFunctionMetadata(code, config)).to.throw(ExternalError, 'bindings array');

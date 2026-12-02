@@ -54,7 +54,7 @@ describe('Local function commands (integration)', () => {
             await new ExecuteFunction(s.context.ctx, s.selector, s.remote, s.createHost, s.target, new FunctionUrlResolver(s.code, s.remote, s.target)).execute(s.fn.id);
             prompts.assertAllConsumed();
             expect(s.host.invokeHttp.mock.calls[0].arguments[0].toString()).to.equal(new URL(s.metadata.invoke_url_template).toString());
-            expect(s.host.invokeHttp.mock.calls[0].arguments[1]).to.equal(input);
+            expect(s.host.invokeHttp.mock.calls[0].arguments.slice(1)).to.deep.equal(['POST', input]);
             expect(s.host.invoke.mock.callCount()).to.equal(0);
             const states = [s.context.ctx.extensionContext.workspaceState, s.context.ctx.extensionContext.globalState];
             expect(JSON.stringify(states.flatMap(state => state.keys().map(key => state.get(key))))).not.to.include('private');
@@ -95,6 +95,21 @@ describe('Local function commands (integration)', () => {
         prompts.assertAllConsumed();
         expect(s.host.invoke.mock.calls[0].arguments).to.deep.equal(['Queue', 'queue input']);
         expect(s.host.invokeHttp.mock.callCount()).to.equal(0);
+    });
+
+    it('sends a GET-only HTTP trigger its configured method without prompting for a body', async () => {
+        const s = await setup();
+        s.host.listFunctions.mock.mockImplementation(() => Promise.resolve([{
+            ...s.metadata, config: { bindings: [{ type: 'httpTrigger', authLevel: 'anonymous', methods: ['get'] }] },
+        }]));
+        s.tree.invalidate(s.project);
+        const fn = (await s.tree.getChildren(s.project)).find(isLocalFunctionNode);
+        if (!fn) { throw new Error('Expected local HTTP function'); }
+        const prompts = respondToPrompts(s.m, []);
+        await new ExecuteFunction(s.context.ctx, s.selector, s.remote, s.createHost, s.target, new FunctionUrlResolver(s.code, s.remote, s.target)).execute(fn.id);
+        prompts.assertAllConsumed();
+        expect(s.m.window.createInputBox.mock.callCount()).to.equal(0);
+        expect(s.host.invokeHttp.mock.calls[0].arguments.slice(1)).to.deep.equal(['GET', '']);
     });
 
     it('restricts direct local host and settings actions to file projects in the open workspace', async () => {

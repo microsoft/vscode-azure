@@ -4,7 +4,7 @@
  *--------------------------------------------------------------------------------------------*/
 
 import { getNodeType, getResourceGroupName, IWebAppClientProvider, type ConcreteAzureNode, type FunctionEnvelope } from '@microsoft/vscode-azure-azutils';
-import { IActionExecutor, IVsCode, stringifyError, mapPages, type ChildResult, type DataProvider, type Page } from '@microsoft/vscode-azure-utils';
+import { delay, IActionExecutor, IVsCode, stringifyError, mapPages, type ChildResult, type DataProvider, type Page } from '@microsoft/vscode-azure-utils';
 import { inject, injectable } from 'inversify';
 import { parseFunctionMetadata } from '../../../functions/functionMetadata';
 import { WebAppSettingsAdapter } from '../../../settings/adapters/WebAppSettingsAdapter';
@@ -19,6 +19,18 @@ import {
     type FunctionAppFunctions,
     type FunctionAppInvalidNode,
 } from './FunctionApp';
+
+/** Listings made in total while the app reports only its `WarmUp` function. */
+const WarmUpListAttempts = 3;
+/** Wait before the first re-listing; each later wait doubles. */
+const WarmUpRetryDelayMs = 10_000;
+
+/** Whether a listing holds nothing but the Functions host's internal `WarmUp` function. */
+function isWarmUpOnly(page: Page<FunctionEnvelope>): boolean {
+    return !page.hasMore
+        && page.items.length === 1
+        && page.items[0].name?.split('/').at(-1)?.toLowerCase() === 'warmup';
+}
 
 /**
  * Owns Function App site enrichment, settings children, and paged remote functions,
@@ -94,17 +106,48 @@ export class FunctionAppDataProvider implements DataProvider<ConcreteAzureNode> 
         const app = group.azureResource;
         this.executor.setTelProp('nodeType', getNodeType(group));
         try {
-            const client = this.createClient(app.subscription);
-            yield* mapPages(
-                client.webApps.listFunctions(getResourceGroupName(app.id), app.name),
-                (data, index) => this.toFunction(app, data, index),
-            );
+            yield* mapPages(this.listPastWarmUp(app), (data, index) => this.toFunction(app, data, index));
         } catch (error: unknown) {
             this.executor.output.error(this.code.l10n.t('[data] Could not list functions for Function App "{0}": {1}', app.name, stringifyError(error)));
             yield {
                 items: [this.invalidNode(app, 'functions', 'functions/invalid', stringifyError(error))],
                 hasMore: false,
             };
+        }
+    }
+
+    /**
+     * Lists the app's functions, re-listing while the first page holds only the
+     * host's internal `WarmUp` function, which disappears once the app has
+     * started. Pages after the first are passed through unchanged.
+     *
+     * @throws once {@linkcode WarmUpListAttempts} listings in a row were
+     *   `WarmUp`-only.
+     */
+    private async *listPastWarmUp(app: FunctionApp): AsyncIterable<Page<FunctionEnvelope>> {
+        const client = this.createClient(app.subscription);
+        for (let attempt = 1; ; attempt++) {
+            let isFirstPage = true;
+            let warmingUp = false;
+            for await (const page of client.webApps.listFunctions(getResourceGroupName(app.id), app.name)) {
+                if (isFirstPage && isWarmUpOnly(page)) {
+                    warmingUp = true;
+                    break;
+                }
+                if (isFirstPage) {
+                    this.executor.setTelMeasure('listFunctionsAttempt', attempt);
+                    isFirstPage = false;
+                }
+                yield page;
+            }
+            if (!warmingUp) {
+                return;
+            }
+            if (attempt >= WarmUpListAttempts) {
+                throw new Error(this.code.l10n.t('The Function App is still warming up. Refresh to list its functions.'));
+            }
+            this.executor.output.debug(`[data] Function App "${app.name}" is warming up; listing functions again (attempt ${attempt + 1} of ${WarmUpListAttempts})`);
+            await delay(WarmUpRetryDelayMs * 2 ** (attempt - 1));
         }
     }
 

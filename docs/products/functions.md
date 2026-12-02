@@ -243,7 +243,7 @@ processes: disposal of an older registration cannot remove its replacement.
 this registry for debugging.
 An arbitrary process on the default port is not treated as this project's host.
 
-Local execution sends HTTP triggers a POST to their current invocation URL,
+Local execution sends HTTP triggers their configured method at their current invocation URL,
 and submits non-HTTP triggers through the host admin API. Input is sent without
 Azure authentication or recent-input persistence. Copy URL reads current host metadata,
 validates the HTTP trigger, and uses its actual invocation template, preserving
@@ -281,7 +281,10 @@ setting values are edited in a document, not displayed in the tree.
 
 The Functions group lazily lists management-plane function metadata through
 `WebAppClient.webApps.listFunctions`. Page boundaries and `hasMore` flags are
-preserved for the shared tree's pagination. Function leaves show their trigger,
+preserved for the shared tree's pagination. While a starting app reports only
+the host's internal `WarmUp` function, the listing is repeated after 10 and
+then 20 seconds; a third `WarmUp`-only listing becomes an error child. Gateway
+errors are retried by the shared Azure pipeline. Function leaves show their trigger,
 HTTP access level when reported, and disabled state. Azure's `isDisabled`
 value takes precedence over the configuration's `disabled` flag.
 
@@ -319,9 +322,11 @@ sites offer Start. Unknown or transitional states have no lifecycle action.
 Successful operations invalidate the selected site's subtree.
 
 Execute Function prompts for raw input without saving it in recent-input
-history. HTTP triggers use a POST to the current invocation URL, preserving
-its route and query parameters. The request body is raw UTF-8 input, not a
-JSON-string wrapper. Function-authenticated requests use a function key, with a
+history. HTTP triggers use the trigger's method (POST when its `methods` allow
+it, otherwise the first listed method, and POST when none are listed) to the
+current invocation URL, preserving its route and query parameters. GET and HEAD
+requests skip the prompt and send no body; other methods send raw UTF-8 input,
+not a JSON-string wrapper. Function-authenticated requests use a function key, with a
 host function key as fallback; admin authentication requires confirmation.
 `FunctionsHostClient` sends the key in `x-functions-key`, not the query string,
 and rejects redirects. A successful response reports that the HTTP request
@@ -366,7 +371,8 @@ text; the reason is also logged and shown in an error notification. Opening the 
 again starts a fresh active session, and the failed terminal needs no other cleanup.
 
 The service reads the instrumentation GUID from
-`APPLICATIONINSIGHTS_CONNECTION_STRING`, lists Application Insights components,
+`APPLICATIONINSIGHTS_CONNECTION_STRING`, falling back to the legacy
+`APPINSIGHTS_INSTRUMENTATIONKEY` setting, lists Application Insights components,
 and compares their live ARM properties. It checks the app's subscription first,
 then accessible subscriptions under the same account and tenant. Queries use the
 component's subscription identity and cloud, not the connection string's ingestion

@@ -220,6 +220,26 @@ describe('FunctionAppLogStream (unit)', () => {
         expect(s.terminals).to.have.lengthOf(1);
     });
 
+    it('discovers Application Insights from the legacy instrumentation key setting when no connection string key is configured', async () => {
+        const s = setup({ connectionString: 'IngestionEndpoint=https://example.invalid' });
+        s.web.settings.APPINSIGHTS_INSTRUMENTATIONKEY = ` ${TestInstrumentationKey.toUpperCase()} `;
+
+        await s.service.start(s.app);
+
+        expect(s.queries.queryResource.mock.calls[0].arguments[0]).to.equal(s.resource.id);
+        expect(s.terminals).to.have.lengthOf(1);
+    });
+
+    it('prefers the connection string key over the legacy instrumentation key setting', async () => {
+        const s = setup();
+        s.web.settings.APPINSIGHTS_INSTRUMENTATIONKEY = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+
+        await s.service.start(s.app);
+
+        expect(s.queries.queryResource.mock.calls[0].arguments[0]).to.equal(s.resource.id);
+        expect(s.terminals).to.have.lengthOf(1);
+    });
+
     for (const connectionString of ['', 'InstrumentationKey=not-a-guid', 'IngestionEndpoint=https://example.invalid']) {
         it(`reports an unusable connection string before querying or creating a terminal: ${connectionString.length}`, async () => {
             const s = setup({ connectionString });

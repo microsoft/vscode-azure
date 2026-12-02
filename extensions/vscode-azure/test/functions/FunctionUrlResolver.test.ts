@@ -70,6 +70,19 @@ describe('FunctionUrlResolver (unit)', () => {
             expect(await selectFunctionKey(asClient(w), 'g', 'a', 'f', 'function', () => Promise.resolve())).to.equal('host-fn-key');
         });
 
+        it('falls back to a host function key when the service reports the function has no keys', async () => {
+            const w = webApps();
+            w.listFunctionKeys.mock.mockImplementation(() => Promise.reject(Object.assign(new Error('Not Found'), { statusCode: 404 })));
+            expect(await selectFunctionKey(asClient(w), 'g', 'a', 'f', 'function', () => Promise.resolve())).to.equal('host-fn-key');
+        });
+
+        it('propagates other failures to read the function keys', async () => {
+            const w = webApps();
+            w.listFunctionKeys.mock.mockImplementation(() => Promise.reject(Object.assign(new Error('Forbidden'), { statusCode: 403 })));
+            await expect(selectFunctionKey(asClient(w), 'g', 'a', 'f', 'function', () => Promise.resolve())).to.be.rejectedWith('Forbidden');
+            expect(w.listHostKeys.mock.callCount()).to.equal(0);
+        });
+
         it('reads the master key only after consent, and not when consent is refused', async () => {
             const w = webApps();
             expect(await selectFunctionKey(asClient(w), 'g', 'a', 'f', 'admin', () => Promise.resolve())).to.equal('master');

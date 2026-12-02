@@ -7,6 +7,7 @@ import {
     FunctionAppLogicalType,
     isGenericResource,
     type FunctionEnvelope,
+    type FunctionsHttpMethod,
     type VirtualResource,
 } from '@microsoft/vscode-azure-azutils';
 import type { WebApp } from './WebApp';
@@ -41,6 +42,8 @@ export interface FunctionAppFunction extends VirtualResource {
     readonly isDisabled: boolean;
     /** HTTP access level, absent for non-HTTP triggers. */
     readonly authLevel?: string;
+    /** Method used to execute an HTTP trigger; absent for other triggers. */
+    readonly httpMethod?: FunctionsHttpMethod;
 }
 
 /** Visible failure for a site read, function listing, or malformed function metadata. */

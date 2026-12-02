@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See LICENSE.md in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { getResourceGroupName, IWebAppClientProvider, type IWebAppClient } from '@microsoft/vscode-azure-azutils';
+import { getResourceGroupName, IWebAppClientProvider, type FunctionsHttpMethod, type IWebAppClient } from '@microsoft/vscode-azure-azutils';
 import { CaselessSet, ExternalError, IVsCode, showMessage, type ICaselessSetReader } from '@microsoft/vscode-azure-utils';
 import { inject, injectable } from 'inversify';
 import type { FunctionAppFunction } from '../tree/resources/webApp/FunctionApp';
@@ -11,10 +11,11 @@ import type { LocalFunctionNode } from '../tree/workspace/WorkspaceNode';
 import { parseFunctionMetadata, type FunctionMetadata } from './functionMetadata';
 import { LocalFunctionTarget } from './LocalFunctionTarget';
 
-/** A validated invocation URL and the function it invokes. */
+/** A validated invocation URL, the function it invokes, and the method used to execute it. */
 export interface FunctionUrl {
     readonly functionName: string;
     readonly url: URL;
+    readonly method: FunctionsHttpMethod;
 }
 
 const LoopbackHosts = new CaselessSet(['localhost', '127.0.0.1', '[::1]']);
@@ -66,6 +67,18 @@ function firstKey(keys: Readonly<Record<string, string | undefined>> | undefined
     return keys?.default || Object.values(keys ?? {}).find(value => !!value);
 }
 
+/** Reads the function's own keys; the service answers 404 when the function has none. */
+async function listOwnFunctionKeys(webApps: IWebAppClient['webApps'], group: string, appName: string, functionName: string): Promise<Readonly<Record<string, string | undefined>> | undefined> {
+    try {
+        return (await webApps.listFunctionKeys(group, appName, functionName)).properties;
+    } catch (error) {
+        if (error instanceof Error && 'statusCode' in error && error.statusCode === 404) {
+            return undefined;
+        }
+        throw error;
+    }
+}
+
 /**
  * Fetches the least-privileged key an access level requires: no key for anonymous,
  * the app-wide master key only for admin (after `confirmMasterKey`), otherwise a
@@ -86,7 +99,7 @@ export async function selectFunctionKey(
         await confirmMasterKey();
         return (await webApps.listHostKeys(group, appName)).masterKey;
     }
-    return firstKey((await webApps.listFunctionKeys(group, appName, functionName)).properties)
+    return firstKey(await listOwnFunctionKeys(webApps, group, appName, functionName))
         ?? firstKey((await webApps.listHostKeys(group, appName)).functionKeys);
 }
 
@@ -110,8 +123,8 @@ export class FunctionUrlResolver {
         if (!fn) {
             throw new ExternalError(this.code.l10n.t('The running host does not report this function. Refresh the workspace view.'));
         }
-        this.httpTrigger(fn.config);
-        return { url: validateLocalFunctionUrl(this.code, fn.invoke_url_template, port), functionName: node.functionName };
+        const { httpMethod } = this.httpTrigger(fn.config);
+        return { url: validateLocalFunctionUrl(this.code, fn.invoke_url_template, port), functionName: node.functionName, method: httpMethod ?? 'POST' };
     }
 
     /**
@@ -140,7 +153,7 @@ export class FunctionUrlResolver {
             client.webApps.get(group, app.name),
             earlyConfirmation,
         ]);
-        const { authLevel } = this.httpTrigger(metadata.config);
+        const { authLevel, httpMethod } = this.httpTrigger(metadata.config);
         const rawUrl = metadata.invokeUrlTemplate
             ?? (await client.webApps.listFunctionSecrets(group, app.name, fn.functionName)).triggerUrl;
         const hostNames = new CaselessSet([...(site.hostNames ?? []), ...(site.enabledHostNames ?? []), ...(site.defaultHostName ? [site.defaultHostName] : [])]);
@@ -152,7 +165,7 @@ export class FunctionUrlResolver {
             }
             url.searchParams.set('code', key);
         }
-        return { url, functionName: fn.functionName };
+        return { url, functionName: fn.functionName, method: httpMethod ?? 'POST' };
     }
 
     private httpTrigger(config: unknown): FunctionMetadata {

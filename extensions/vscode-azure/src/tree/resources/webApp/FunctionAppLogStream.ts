@@ -159,9 +159,12 @@ export class FunctionAppLogStream implements Disposable {
         const values = new CaselessMap(snapshot.entries.map(entry => [entry.key, entry.value]));
         const connection = values.get('APPLICATIONINSIGHTS_CONNECTION_STRING');
         const keyField = connection?.split(';').find(part => /^\s*InstrumentationKey\s*=/i.test(part));
-        const instrumentationKey = keyField?.slice(keyField.indexOf('=') + 1).trim();
-        if (!instrumentationKey || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(instrumentationKey)) {
-            throw new ExternalError(this.code.l10n.t('Configure APPLICATIONINSIGHTS_CONNECTION_STRING with an instrumentation key to stream function logs.'));
+        // The legacy setting no longer drives ingestion, but its key still identifies the component to query.
+        const instrumentationKey = [keyField?.slice(keyField.indexOf('=') + 1), values.get('APPINSIGHTS_INSTRUMENTATIONKEY')]
+            .map(key => key?.trim())
+            .find(key => !!key && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key));
+        if (!instrumentationKey) {
+            throw new ExternalError(this.code.l10n.t('Configure APPLICATIONINSIGHTS_CONNECTION_STRING or APPINSIGHTS_INSTRUMENTATIONKEY with an instrumentation key to stream function logs.'));
         }
         const own = await this.findInsights(app.subscription, instrumentationKey, signal);
         if (own) {

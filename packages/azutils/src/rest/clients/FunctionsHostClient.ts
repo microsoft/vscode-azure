@@ -21,6 +21,10 @@ export type FunctionsHostTarget =
     | { readonly port: number }
     | { readonly endpoint: string; readonly getMasterKey: () => Promise<string> };
 
+/** HTTP methods an HTTP trigger binding can list in its `methods` array. */
+export const FunctionsHttpMethods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS', 'TRACE'] as const;
+export type FunctionsHttpMethod = typeof FunctionsHttpMethods[number];
+
 /** Metadata as returned by the Functions host's `/admin/functions` API. */
 export interface HostFunction {
     readonly name: string;
@@ -47,8 +51,11 @@ export interface IFunctionsHostClient {
      * Rejects before sending a request if serialization throws or produces no text.
      */
     invoke(functionName: string, input: unknown, options?: OperationOptions): Promise<void>;
-    /** Posts raw input to a validated HTTP trigger on this host; keys are sent only in a header. */
-    invokeHttp(url: URL, input: string, options?: OperationOptions): Promise<void>;
+    /**
+     * Sends raw input to a validated HTTP trigger on this host with the given method; keys are
+     * sent only in a header. `GET` and `HEAD` requests have no body, so `input` is not sent.
+     */
+    invokeHttp(url: URL, method: FunctionsHttpMethod, input: string, options?: OperationOptions): Promise<void>;
 }
 
 /** Creates a host client without querying keys or starting a host. */
@@ -139,7 +146,7 @@ export class FunctionsHostClient implements IFunctionsHostClient {
     }
 
     /** Rejects other origins and redirects, and never acquires an admin master key for an HTTP trigger. */
-    public async invokeHttp(url: URL, input: string, options?: OperationOptions): Promise<void> {
+    public async invokeHttp(url: URL, method: FunctionsHttpMethod, input: string, options?: OperationOptions): Promise<void> {
         const local = 'port' in this.target;
         const matchesHost = local
             ? url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname.toLowerCase())
@@ -156,16 +163,19 @@ export class FunctionsHostClient implements IFunctionsHostClient {
                 target.searchParams.delete(name);
             }
         }
-        const response = await this.inner.pathUnchecked(target.toString()).post({
+        const resource = this.inner.pathUnchecked(target.toString());
+        const response = await resource[method.toLowerCase() as Lowercase<FunctionsHttpMethod>]({
             ...options?.requestOptions,
             abortSignal: options?.abortSignal,
             tracingOptions: options?.tracingOptions,
             onResponse: options?.onResponse,
             allowInsecureConnection: local,
             headers: { ...options?.requestOptions?.headers, ...(key ? { 'x-functions-key': key } : {}) },
-            contentType: 'application/json',
-            // Bytes bypass the REST client's JSON string quoting.
-            body: new TextEncoder().encode(input),
+            ...(method === 'GET' || method === 'HEAD' ? {} : {
+                contentType: 'application/json',
+                // Bytes bypass the REST client's JSON string quoting.
+                body: new TextEncoder().encode(input),
+            }),
         });
         assertRestSuccess(this.ctx.code, response);
     }

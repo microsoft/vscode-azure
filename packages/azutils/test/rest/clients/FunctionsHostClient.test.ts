@@ -26,7 +26,7 @@ describe('FunctionsHostClient (unit)', () => {
                 { endpoint: 'https://app.azurewebsites.net', getMasterKey },
                 req => makeResponse(req, 200, 'response'),
             );
-            await client.invokeHttp(new URL('https://app.azurewebsites.net/custom/route?custom=value&code=function-secret'), input);
+            await client.invokeHttp(new URL('https://app.azurewebsites.net/custom/route?custom=value&code=function-secret'), 'POST', input);
             const request = httpClient.requests[0];
             expect(request.method).to.equal('POST');
             expect(request.url).to.equal('https://app.azurewebsites.net/custom/route?custom=value');
@@ -39,7 +39,7 @@ describe('FunctionsHostClient (unit)', () => {
 
     it('posts to the registered local port without adding a remote key', async () => {
         const { client, httpClient } = createClient({ port: 8090 }, req => makeResponse(req, 204, ''));
-        await client.invokeHttp(new URL('http://localhost:8090/orders/42?mode=local'), 'local input');
+        await client.invokeHttp(new URL('http://localhost:8090/orders/42?mode=local'), 'POST', 'local input');
         expect(new URL(httpClient.requests[0].url).pathname).to.equal('/orders/42');
         expect(new URL(httpClient.requests[0].url).port).to.equal('8090');
         const body = httpClient.requests[0].body;
@@ -49,13 +49,35 @@ describe('FunctionsHostClient (unit)', () => {
         expect(httpClient.requests[0].headers.get('x-functions-key')).to.be.undefined;
     });
 
+    for (const method of ['GET', 'HEAD'] as const) {
+        it(`sends a ${method} HTTP trigger request without a body`, async () => {
+            const { client, httpClient } = createClient({ port: 8090 }, req => makeResponse(req, 200, ''));
+            await client.invokeHttp(new URL('http://localhost:8090/api/hello?code=function-secret'), method, 'ignored input');
+            const request = httpClient.requests[0];
+            expect(request.method).to.equal(method);
+            expect(request.body).to.be.undefined;
+            expect(request.headers.get('content-type')).to.be.undefined;
+            expect(request.url).to.equal('http://localhost:8090/api/hello');
+            expect(request.headers.get('x-functions-key')).to.equal('function-secret');
+        });
+    }
+
+    it('sends a non-POST HTTP trigger request with the raw input body', async () => {
+        const { client, httpClient } = createClient({ port: 8090 }, req => makeResponse(req, 200, ''));
+        await client.invokeHttp(new URL('http://localhost:8090/api/items'), 'PUT', 'put input');
+        const request = httpClient.requests[0];
+        expect(request.method).to.equal('PUT');
+        if (!(request.body instanceof Uint8Array)) { throw new Error('Expected raw UTF-8 request bytes'); }
+        expect(new TextDecoder().decode(request.body)).to.equal('put input');
+    });
+
     for (const url of ['https://other.example/route', 'http://app.azurewebsites.net/route', 'https://app.azurewebsites.net:444/route']) {
         it('rejects an HTTP trigger outside its remote origin before sending input or keys', async () => {
             const { client, httpClient } = createClient(
                 { endpoint: 'https://app.azurewebsites.net', getMasterKey: () => Promise.resolve('key') },
                 req => makeResponse(req, 200, ''),
             );
-            await expect(client.invokeHttp(new URL(url), 'private input')).to.be.rejectedWith('selected Functions host');
+            await expect(client.invokeHttp(new URL(url), 'POST', 'private input')).to.be.rejectedWith('selected Functions host');
             expect(httpClient.requests).to.be.empty;
         });
     }
@@ -63,7 +85,7 @@ describe('FunctionsHostClient (unit)', () => {
     for (const url of ['http://example.com:8090/route', 'http://localhost:7071/route', 'https://localhost:8090/route']) {
         it('rejects an HTTP trigger outside its registered loopback host before sending input', async () => {
             const { client, httpClient } = createClient({ port: 8090 }, req => makeResponse(req, 200, ''));
-            await expect(client.invokeHttp(new URL(url), 'private input')).to.be.rejectedWith('selected Functions host');
+            await expect(client.invokeHttp(new URL(url), 'POST', 'private input')).to.be.rejectedWith('selected Functions host');
             expect(httpClient.requests).to.be.empty;
         });
     }
@@ -74,7 +96,7 @@ describe('FunctionsHostClient (unit)', () => {
                 { endpoint: 'https://app.azurewebsites.net', getMasterKey: () => Promise.resolve('admin-key') },
                 req => makeResponse(req, status, 'private response', { location: 'https://other.example/route' }),
             );
-            const result = client.invokeHttp(new URL('https://app.azurewebsites.net/route?code=function-secret'), 'private input');
+            const result = client.invokeHttp(new URL('https://app.azurewebsites.net/route?code=function-secret'), 'POST', 'private input');
             await expect(result).to.be.rejectedWith(`HTTP ${status}`);
             expect(httpClient.requests).to.have.lengthOf(1);
         });

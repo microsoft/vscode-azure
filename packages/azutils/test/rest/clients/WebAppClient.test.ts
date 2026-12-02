@@ -3,7 +3,7 @@
  *  Licensed under the MIT License. See LICENSE.md in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { collectPages } from '@microsoft/vscode-azure-utils';
+import { collectPageItems, collectPages } from '@microsoft/vscode-azure-utils';
 import { createMockCodeContext, createTestActionExecutor } from '@microsoft/vscode-azure-utils/testing';
 import { WebAppClient } from '../../../src/rest/clients/WebAppClient';
 import { makeCredential, makeSubscription } from '../../mockAzure';
@@ -112,6 +112,24 @@ describe('WebAppClient (unit)', () => {
         const client = WebAppClient.create(ctx, executor, makeCredential(), makeSubscription(), { httpClient });
 
         await expect(client.webApps.listHostKeys('rg1', 'myapp')).to.be.rejectedWith('Forbidden');
+    });
+
+    it('should list geo regions filtered by SKU', async () => {
+        const { ctx } = createMockCodeContext();
+        const { executor } = createTestActionExecutor();
+        const httpClient = new MockHttpClient({
+            handler: req => makeResponse(req, 200, JSON.stringify({
+                value: [{ name: 'East US', type: 'Microsoft.Web/geoRegions', properties: { displayName: 'East US' } }],
+            })),
+        });
+        const client = WebAppClient.create(ctx, executor, makeCredential(), makeSubscription(), { httpClient });
+
+        const regions = await collectPageItems(client.geoRegions.list({ sku: 'FlexConsumption' }));
+
+        const url = new URL(httpClient.requests[0].url);
+        expect(url.pathname).to.equal('/subscriptions/test-sub/providers/Microsoft.Web/geoRegions');
+        expect(url.searchParams.get('sku')).to.equal('FlexConsumption');
+        expect(regions.map(region => region.name)).to.deep.equal(['East US']);
     });
 
     it('should get a web app', async () => {

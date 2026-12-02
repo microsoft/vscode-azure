@@ -287,7 +287,7 @@ describe('Remote function commands (unit)', () => {
         const responses = respondToPrompts(s.codeContext.mock, [{ input: '' }]);
         await new ExecuteFunction(s.ctx, s.selector, () => s.client, () => host, s.local, new FunctionUrlResolver(s.code, () => s.client, s.local)).execute(s.key);
         responses.assertAllConsumed();
-        expect(host.invokeHttp.mock.calls[0].arguments[1]).to.equal('');
+        expect(host.invokeHttp.mock.calls[0].arguments[2]).to.equal('');
     });
 
     it('posts to the live HTTP route with its function key without requesting admin invocation', async () => {
@@ -297,10 +297,11 @@ describe('Remote function commands (unit)', () => {
         const prompts = respondToPrompts(s.codeContext.mock, [{ input: '{"message":"private"}' }]);
         await new ExecuteFunction(s.ctx, s.selector, () => s.client, () => host, s.local, new FunctionUrlResolver(s.code, () => s.client, s.local)).execute(s.key);
         prompts.assertAllConsumed();
-        const [url, input] = host.invokeHttp.mock.calls[0].arguments;
+        const [url, method, input] = host.invokeHttp.mock.calls[0].arguments;
         expect(url.pathname).to.equal('/api/HttpTrigger');
         expect(url.searchParams.get('custom')).to.equal('value');
         expect(url.searchParams.get('code')).to.equal('function-secret');
+        expect(method).to.equal('POST');
         expect(input).to.equal('{"message":"private"}');
         expect(host.invoke.mock.callCount()).to.equal(0);
         expect(s.client.webApps.listHostKeys.mock.callCount()).to.equal(0);
