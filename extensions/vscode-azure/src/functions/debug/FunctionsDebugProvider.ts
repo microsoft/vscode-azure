@@ -17,7 +17,7 @@ import { FunctionsDebugType, type FunctionsDebugRuntime } from './functionsDebug
 const ProtectedHostOptions = new Set([
     '-p', '-t', '-v', '--port', '--address', '--usehttps', '--enableauth', '--enable-auth',
     '--language-worker', '--runtime', '--host-version', '--profile', '--dotnet-isolated-debug',
-    '--enable-json-output', '--json-output-file', '--no-build', '--output', '--no-tui',
+    '--enable-json-output', '--json-output-file', '--no-build', '--format', '--no-tui',
 ]);
 
 /** Resolves the product debugger to a language attach configuration after VS Code runs preLaunchTask and substitutes variables. */

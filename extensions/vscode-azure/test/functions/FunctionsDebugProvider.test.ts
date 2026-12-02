@@ -244,7 +244,7 @@ describe('Functions debug provider (unit)', () => {
             expect(config?.postDebugTask).to.equal('cleanup');
             expect(config?.presentation).to.deep.equal(presentation);
             expect(config?.internalConsoleOptions).to.equal('neverOpen');
-            expect(s.tools.acquire.mock.calls[0].arguments[0].versionRange).to.equal('>=5.0.0-preview.3');
+            expect(s.tools.acquire.mock.calls[0].arguments[0].versionRange).to.equal('>=5.0.0-preview.5');
             expect(start.mock.calls[0].arguments[0].project.toString()).to.equal(s.folder.toString());
             if (runtime === 'node' || runtime === 'java') { expect(config?.port).to.equal(9229); }
             if (runtime === 'python') { expect(config?.connect).to.deep.equal({ host: '127.0.0.1', port: 9229 }); }
@@ -473,7 +473,7 @@ describe('Functions debug provider (unit)', () => {
 
     it('rejects protected flags and invalid ports before tool acquisition', async () => {
         const trusted = setup();
-        for (const flag of ['--port=7000', '-p', '--output=json', '--no-tui',
+        for (const flag of ['--port=7000', '-p', '--format=json', '--no-tui',
             '--host-version=4.1049.0', '-v', '--profile=other', '--enable-auth', '--no-build=false',
             '--dotnet-isolated-debug', '--enable-json-output', '--json-output-file=worker.json',
             '--PORT=7000', '--useHttps', '--enableAuth', '--language-worker=other']) {

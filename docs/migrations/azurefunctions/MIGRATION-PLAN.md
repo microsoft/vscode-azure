@@ -328,7 +328,7 @@ Activation:     two type-scoped events, `onDebugResolve:azure-functions` and `on
                 entry, so without them F5 is ignored until another contribution has activated the extension. Both fire only
                 for this debug type, unlike the source extension's global `onDebugInitialConfigurations`.
 External facts: verified VS Code provider ordering against 7f1c8a96ce99bcffba134a7db3ef9b1f57d30ca0;
-                Azure Functions CLI v5 host arguments/PID output against preview.3 (f8f54ba328758b2165d835930e391af23e60f090);
+                Azure Functions CLI v5 host arguments/PID output against preview.5 (9807f091f795388682b93efd2539aa6b3953de42);
                 Python environment public API and selected virtual environment via VIRTUAL_ENV;
                 Python Debugger launcher/path public API against 061023c85cf721731569c2d0d670c129fc1f45c4.
                 Native Go uses the Go extension's public tool API, Azure Functions CLI v5 Go worker workload

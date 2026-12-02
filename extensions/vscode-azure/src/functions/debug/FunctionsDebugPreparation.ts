@@ -157,7 +157,7 @@ export class FunctionsDebugPreparation {
     public async executable(project: vscode.Uri, token?: vscode.CancellationToken): Promise<string> {
         this.projects.assertLocal(project);
         return (await this.tools.acquire({
-            toolId: 'func', requestingExtensionId: ExtensionId, versionRange: '>=5.0.0-preview.3',
+            toolId: 'func', requestingExtensionId: ExtensionId, versionRange: '>=5.0.0-preview.5',
             cancellationToken: token, showProgressNotification: true, revealInstallTask: true,
         })).executablePath;
     }

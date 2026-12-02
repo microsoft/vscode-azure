@@ -190,7 +190,7 @@ export class OwnedFunctionsHostSession {
             .arg('run', request.project.fsPath, ...request.hostArgs)
             .namedArg('--port', String(hostPort))
             .flagArg('--no-build', request.skipBuild)
-            .namedArg('--output', dotnetIsolated ? 'json' : 'plain')
+            .namedArg('--format', dotnetIsolated ? 'json' : 'plain')
             .flagArg('--dotnet-isolated-debug', dotnetIsolated)
             .flagArg('--enable-json-output', dotnetIsolated);
         try {

@@ -97,10 +97,10 @@ describe('Local Functions host ownership (unit)', () => {
         expect(s.tracker.get(s.request.project)?.port).to.equal(host.hostPort);
         const args = s.spawn.mock.calls[0].arguments[1];
         expect(args).to.deep.equal([
-            'run', s.request.project.fsPath, '--port', String(host.hostPort), '--no-build', '--output', 'plain',
+            'run', s.request.project.fsPath, '--port', String(host.hostPort), '--no-build', '--format', 'plain',
         ]);
         expect(s.written.mock.calls.map(call => call.arguments[0]).join(''))
-            .to.include(`> func run ${s.request.project.fsPath} --port ${host.hostPort} --no-build --output plain`);
+            .to.include(`> func run ${s.request.project.fsPath} --port ${host.hostPort} --no-build --format plain`);
         await s.owner.stop(host.id);
         expect(s.tracker.get(s.request.project)).to.be.undefined;
         await s.owner.stop(host.id);
@@ -325,7 +325,7 @@ describe('Local Functions host ownership (unit)', () => {
         const host = await s.owner.start({ ...s.request, project, executable, hostArgs, skipBuild: false });
         expect(s.spawn.mock.calls[0].arguments[0]).to.equal(executable);
         expect(s.spawn.mock.calls[0].arguments[1]).to.deep.equal([
-            'run', project.fsPath, ...hostArgs, '--port', String(host.hostPort), '--output', 'plain',
+            'run', project.fsPath, ...hostArgs, '--port', String(host.hostPort), '--format', 'plain',
         ]);
         expect(s.spawn.mock.calls[0].arguments[2]?.cwd).to.equal(project.fsPath);
         await s.owner.stop(host.id);
@@ -418,7 +418,7 @@ describe('Local Functions host ownership (unit)', () => {
             expect(s.tracker.get(s.request.project)).to.be.undefined;
             expect(s.spawn.mock.calls[0].arguments[1]).to.deep.equal([
                 'run', s.request.project.fsPath, '--port', String(host.hostPort), '--no-build',
-                '--output', 'json', '--dotnet-isolated-debug', '--enable-json-output',
+                '--format', 'json', '--dotnet-isolated-debug', '--enable-json-output',
             ]);
             await s.owner.stop(host.id);
         });

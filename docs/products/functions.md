@@ -29,7 +29,7 @@ versions are distinct from the Functions runtime and Azure Functions CLI version
 
 ## Local development tools
 
-F5 requires the Azure Functions CLI `>=5.0.0-preview.3`, acquired through the shared installer's
+F5 requires the Azure Functions CLI `>=5.0.0-preview.5`, acquired through the shared installer's
 official v5 preview scripts. Tool acquisition remains user-action driven.
 The Windows bootstrap parses the downloaded text as a script block and invokes
 it with its install switches. The script is unsigned, but execution policy applies
@@ -82,10 +82,10 @@ Azure Functions CLI compilation and restoration output appears in the owned host
 Go's debug build runs as a separate visible task. Java's CLI startup selects the
 most recently written staged app when multiple outputs exist.
 The stack preparation contracts are implemented by the Azure Functions CLI's
-[Node](https://github.com/Azure/azure-functions-core-tools/blob/f8f54ba328758b2165d835930e391af23e60f090/src/Workloads/Stacks/Node/NodeFunctionsProject.cs),
-[Python](https://github.com/Azure/azure-functions-core-tools/blob/f8f54ba328758b2165d835930e391af23e60f090/src/Workloads/Stacks/Python/PythonFunctionsProject.cs),
-[Java](https://github.com/Azure/azure-functions-core-tools/blob/f8f54ba328758b2165d835930e391af23e60f090/src/Workloads/Stacks/Java/JavaFunctionsProject.cs),
-and [.NET](https://github.com/Azure/azure-functions-core-tools/blob/f8f54ba328758b2165d835930e391af23e60f090/src/Workloads/Stacks/DotNet/DotNetSourceProject.cs)
+[Node](https://github.com/Azure/azure-functions-core-tools/blob/9807f091f795388682b93efd2539aa6b3953de42/src/Workloads/Stacks/Node/NodeFunctionsProject.cs),
+[Python](https://github.com/Azure/azure-functions-core-tools/blob/9807f091f795388682b93efd2539aa6b3953de42/src/Workloads/Stacks/Python/PythonFunctionsProject.cs),
+[Java](https://github.com/Azure/azure-functions-core-tools/blob/9807f091f795388682b93efd2539aa6b3953de42/src/Workloads/Stacks/Java/JavaFunctionsProject.cs),
+and [.NET](https://github.com/Azure/azure-functions-core-tools/blob/9807f091f795388682b93efd2539aa6b3953de42/src/Workloads/Stacks/DotNet/DotNetSourceProject.cs)
 workloads.
 Python uses the owning extensions' public
 [environment API](https://github.com/microsoft/vscode-python/blob/main/src/client/api/types.ts)
@@ -147,9 +147,9 @@ neither its stack nor its worker), so `func workload list --json` is read next. 
 workload for the selected runtime (`node`, `python`, `java`, `powershell`, `dotnet`, or `go` and
 `go-worker`) is installed by a visible `func workload install` task. Host startup
 uses the released v5
-[run contract](https://github.com/Azure/azure-functions-core-tools/blob/f8f54ba328758b2165d835930e391af23e60f090/src/Func/Commands/Start/StartCommand.cs).
+[run contract](https://github.com/Azure/azure-functions-core-tools/blob/9807f091f795388682b93efd2539aa6b3953de42/src/Func/Commands/Start/StartCommand.cs).
 Native Go compilation/output and `--no-build` behavior follow
-[GoFunctionsProject](https://github.com/Azure/azure-functions-core-tools/blob/f8f54ba328758b2165d835930e391af23e60f090/src/Workloads/Stacks/Go/GoFunctionsProject.cs).
+[GoFunctionsProject](https://github.com/Azure/azure-functions-core-tools/blob/9807f091f795388682b93efd2539aa6b3953de42/src/Workloads/Stacks/Go/GoFunctionsProject.cs).
 Go requires the Azure Functions CLI Go stack and worker workloads, which F5 installs when
 they are missing (`func workload install go` and `go-worker`).
 
@@ -159,11 +159,11 @@ available host/debugger ports, or explicit validated `hostPort`/`debugPort`
 options. It passes `--no-build` for Go and for launches with `skipBuild` or
 `preLaunchTask`. Node, Python, and Java attach through their worker port; PowerShell uses
 its unique pipe; .NET isolated uses the structured worker PID emitted by
-`--dotnet-isolated-debug --enable-json-output --output=json`.
+`--dotnet-isolated-debug --enable-json-output --format=json`.
 The PID parser accepts startup events embedded in v5 NDJSON messages and the
 tooling-category worker debug message, following the
-[.NET output contract](https://github.com/Azure/azure-functions-core-tools/blob/f8f54ba328758b2165d835930e391af23e60f090/src/Workloads/Stacks/DotNet/DotNetHostOutputInterceptor.cs).
-Other workers use `--output=plain`. Workers are restricted to one per
+[.NET output contract](https://github.com/Azure/azure-functions-core-tools/blob/9807f091f795388682b93efd2539aa6b3953de42/src/Workloads/Stacks/DotNet/DotNetHostOutputInterceptor.cs).
+Other workers use `--format=plain`. Workers are restricted to one per
 host. Once the host is ready, the `azure-functions` session starts the language debugger's attach
 configuration (`pwa-node`, `debugpy`, `java`, `PowerShell`, `go`, or `coreclr`) with
 `vscode.debug.startDebugging` and ends itself without a message, so the language debugger resolves

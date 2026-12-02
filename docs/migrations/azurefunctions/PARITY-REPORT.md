@@ -506,13 +506,13 @@ This proves template compilation/module resolution, not Azure deployment.
 External contracts were checked against linked sources rather than inferred
 from current package names:
 
-- The pinned [v5 run command](https://github.com/Azure/azure-functions-core-tools/blob/f8f54ba328758b2165d835930e391af23e60f090/src/Func/Commands/Start/StartCommand.cs)
+- The pinned [v5 run command](https://github.com/Azure/azure-functions-core-tools/blob/9807f091f795388682b93efd2539aa6b3953de42/src/Func/Commands/Start/StartCommand.cs)
   supplies `run`, `--port`, `--no-build`, `--no-azurite` (user-supplied only), and output modes.
-  `>=5.0.0-preview.3` is the approved supported v5 floor, not a claim that every
+  `>=5.0.0-preview.5` is the approved supported v5 floor, not a claim that every
   debugger capability first appeared in that release.
-- The pinned [.NET output interceptor](https://github.com/Azure/azure-functions-core-tools/blob/f8f54ba328758b2165d835930e391af23e60f090/src/Workloads/Stacks/DotNet/DotNetHostOutputInterceptor.cs)
+- The pinned [.NET output interceptor](https://github.com/Azure/azure-functions-core-tools/blob/9807f091f795388682b93efd2539aa6b3953de42/src/Workloads/Stacks/DotNet/DotNetHostOutputInterceptor.cs)
   confirms worker-PID startup payloads and tooling-category messages.
-- The pinned [Go project](https://github.com/Azure/azure-functions-core-tools/blob/f8f54ba328758b2165d835930e391af23e60f090/src/Workloads/Stacks/Go/GoFunctionsProject.cs)
+- The pinned [Go project](https://github.com/Azure/azure-functions-core-tools/blob/9807f091f795388682b93efd2539aa6b3953de42/src/Workloads/Stacks/Go/GoFunctionsProject.cs)
   confirms native worker identity, Go 1.24 minimum, `bin/app[.exe]`, and
   `--no-build` behavior. Delve and Python API sources are linked beside their
   contracts in the [product doc](../../products/functions.md#f5-debugging).
