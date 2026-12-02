@@ -14,12 +14,16 @@ export type { ClientOptions as FunctionsHostClientOptions };
 export type { OperationOptions as FunctionsHostRequestOptions };
 
 /**
- * A local Core Tools host, or a remote app whose master key is obtained lazily
+ * A local Azure Functions CLI host, or a remote app whose master key is obtained lazily
  * from the management-plane host-keys operation. Remote endpoints must use HTTPS.
  */
 export type FunctionsHostTarget =
     | { readonly port: number }
     | { readonly endpoint: string; readonly getMasterKey: () => Promise<string> };
+
+/** HTTP methods an HTTP trigger binding can list in its `methods` array. */
+export const FunctionsHttpMethods = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS', 'TRACE'] as const;
+export type FunctionsHttpMethod = typeof FunctionsHttpMethods[number];
 
 /** Metadata as returned by the Functions host's `/admin/functions` API. */
 export interface HostFunction {
@@ -37,7 +41,7 @@ export interface FunctionsHostStatus {
     readonly errors?: readonly string[];
 }
 
-/** The host admin operations needed by local listing, readiness, and function execution. */
+/** Host administration and HTTP-trigger requests used by local and remote Functions development. */
 export interface IFunctionsHostClient {
     listFunctions(options?: OperationOptions): Promise<readonly HostFunction[]>;
     getStatus(options?: OperationOptions): Promise<FunctionsHostStatus>;
@@ -47,6 +51,11 @@ export interface IFunctionsHostClient {
      * Rejects before sending a request if serialization throws or produces no text.
      */
     invoke(functionName: string, input: unknown, options?: OperationOptions): Promise<void>;
+    /**
+     * Sends raw input to a validated HTTP trigger on this host with the given method; keys are
+     * sent only in a header. `GET` and `HEAD` requests have no body, so `input` is not sent.
+     */
+    invokeHttp(url: URL, method: FunctionsHttpMethod, input: string, options?: OperationOptions): Promise<void>;
 }
 
 /** Creates a host client without querying keys or starting a host. */
@@ -132,6 +141,41 @@ export class FunctionsHostClient implements IFunctionsHostClient {
             ...await this.requestOptions(options),
             contentType: 'application/json',
             body: { input: serializedInput },
+        });
+        assertRestSuccess(this.ctx.code, response);
+    }
+
+    /** Rejects other origins and redirects, and never acquires an admin master key for an HTTP trigger. */
+    public async invokeHttp(url: URL, method: FunctionsHttpMethod, input: string, options?: OperationOptions): Promise<void> {
+        const local = 'port' in this.target;
+        const matchesHost = local
+            ? url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname.toLowerCase())
+                && Number(url.port || '80') === this.target.port
+            : url.origin === new URL(this.target.endpoint).origin;
+        if (!matchesHost || url.username || url.password) {
+            throw new TypeError(this.ctx.code.l10n.t('The HTTP function URL must belong to the selected Functions host.'));
+        }
+        const target = new URL(url);
+        let key: string | undefined;
+        for (const name of [...target.searchParams.keys()]) {
+            if (name.toLowerCase() === 'code') {
+                key = target.searchParams.get(name) ?? undefined;
+                target.searchParams.delete(name);
+            }
+        }
+        const resource = this.inner.pathUnchecked(target.toString());
+        const response = await resource[method.toLowerCase() as Lowercase<FunctionsHttpMethod>]({
+            ...options?.requestOptions,
+            abortSignal: options?.abortSignal,
+            tracingOptions: options?.tracingOptions,
+            onResponse: options?.onResponse,
+            allowInsecureConnection: local,
+            headers: { ...options?.requestOptions?.headers, ...(key ? { 'x-functions-key': key } : {}) },
+            ...(method === 'GET' || method === 'HEAD' ? {} : {
+                contentType: 'application/json',
+                // Bytes bypass the REST client's JSON string quoting.
+                body: new TextEncoder().encode(input),
+            }),
         });
         assertRestSuccess(this.ctx.code, response);
     }

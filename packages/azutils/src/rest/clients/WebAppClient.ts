@@ -3,9 +3,8 @@
  *  Licensed under the MIT License. See LICENSE.md in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { type WebSiteManagementClientOptionalParams, type WebSiteManagementContext, createWebSiteManagement } from '@azure/arm-appservice/api';
+import { type ListGeoRegionsOptionalParams, type WebSiteManagementClientOptionalParams, type WebSiteManagementContext, createWebSiteManagement, listGeoRegions as sdkListGeoRegions } from '@azure/arm-appservice/api';
 import {
-    deleteFunction as sdkDeleteFunction,
     getFunction as sdkGetFunction,
     get as sdkGetWebApp,
     listApplicationSettings as sdkListApplicationSettings,
@@ -19,7 +18,7 @@ import {
     updateApplicationSettings as sdkUpdateApplicationSettings,
     type WebAppsGetOptionalParams,
 } from '@azure/arm-appservice/api/webApps';
-import type { FunctionEnvelope, FunctionSecrets, HostKeys, Site, StringDictionary } from '@azure/arm-appservice/models';
+import type { FunctionEnvelope, FunctionSecrets, GeoRegion, HostKeys, Site, StringDictionary } from '@azure/arm-appservice/models';
 import type { TokenCredential } from '@azure/core-auth';
 import type { IActionExecutor, ICodeContext, Page, SyncFactory } from '@microsoft/vscode-azure-utils';
 import type { ServiceIdentifier } from 'inversify';
@@ -27,7 +26,7 @@ import type { AzureSubscription } from '../../auth/AzureSubscription';
 import { createArmRestSubscriptionClient } from '../createAzureClient';
 import { toPages } from '../toPages';
 
-export type { FunctionEnvelope, FunctionSecrets, HostKeys, Site, StringDictionary, WebAppsGetOptionalParams };
+export type { FunctionEnvelope, FunctionSecrets, GeoRegion, HostKeys, ListGeoRegionsOptionalParams, Site, StringDictionary, WebAppsGetOptionalParams };
 
 /** Factory that creates an {@linkcode IWebAppClient} for a given subscription. */
 export const IWebAppClientProvider: ServiceIdentifier<IWebAppClientProvider> = Symbol.for('IWebAppClientProvider');
@@ -46,10 +45,17 @@ export interface IWebAppClient {
         restart(resourceGroupName: string, name: string): Promise<void>;
         listFunctions(resourceGroupName: string, name: string): AsyncIterable<Page<FunctionEnvelope>>;
         getFunction(resourceGroupName: string, name: string, functionName: string): Promise<FunctionEnvelope>;
-        deleteFunction(resourceGroupName: string, name: string, functionName: string): Promise<void>;
         listFunctionKeys(resourceGroupName: string, name: string, functionName: string): Promise<StringDictionary>;
         listHostKeys(resourceGroupName: string, name: string): Promise<HostKeys>;
         listFunctionSecrets(resourceGroupName: string, name: string, functionName: string): Promise<FunctionSecrets>;
+    };
+    readonly geoRegions: {
+        /**
+         * Lists the App Service regions available to the subscription. Each region's
+         * {@linkcode GeoRegion.name name} is its display name (e.g. `East US`), not the
+         * ARM location name (`eastus`).
+         */
+        list(options?: ListGeoRegionsOptionalParams): AsyncIterable<Page<GeoRegion>>;
     };
 }
 
@@ -98,10 +104,15 @@ export class WebAppClient implements IWebAppClient {
             restart: (...args) => sdkRestart(this.inner, ...args),
             listFunctions: (...args) => toPages(sdkListFunctions(this.inner, ...args)),
             getFunction: (...args) => sdkGetFunction(this.inner, ...args),
-            deleteFunction: (...args) => sdkDeleteFunction(this.inner, ...args),
             listFunctionKeys: (...args) => sdkListFunctionKeys(this.inner, ...args),
             listHostKeys: (...args) => sdkListHostKeys(this.inner, ...args),
             listFunctionSecrets: (...args) => sdkListFunctionSecrets(this.inner, ...args),
+        };
+    }
+
+    public get geoRegions(): IWebAppClient['geoRegions'] {
+        return {
+            list: options => toPages(sdkListGeoRegions(this.inner, options)),
         };
     }
 }

@@ -20,7 +20,7 @@ import type { ResourceGroup, VirtualGroup } from '../src/models/Grouping';
 import type { VirtualResource } from '../src/models/VirtualResource';
 import type { ISubscriptionClient, ISubscriptionClientProvider, Location, Subscription, TenantIdDescription } from '../src/rest/clients/SubscriptionClient';
 import type { Container, IContainerAppsClient, Replica, Revision } from '../src/rest/clients/ContainerAppsClient';
-import type { FunctionEnvelope, IWebAppClient, Site } from '../src/rest/clients/WebAppClient';
+import type { FunctionEnvelope, GeoRegion, IWebAppClient, Site } from '../src/rest/clients/WebAppClient';
 import type { IFunctionsHostClient } from '../src/rest/clients/FunctionsHostClient';
 import { makePagedAsyncIterable } from './rest/mockPaging';
 
@@ -479,6 +479,7 @@ export function createMockFunctionsHostClient(): MockFunctionsHostClient {
         listFunctions: mock.fn(() => Promise.resolve([])),
         getStatus: mock.fn(() => Promise.resolve({ state: 'Running' })),
         invoke: mock.fn(() => Promise.resolve()),
+        invokeHttp: mock.fn(() => Promise.resolve()),
     };
 }
 
@@ -495,6 +496,8 @@ export interface MockWebAppClientOptions {
     readonly site?: Partial<Site>;
     /** Functions returned by the management-plane listing. */
     readonly functions?: readonly FunctionEnvelope[];
+    /** Regions returned by `geoRegions.list`, regardless of the filter options passed. */
+    readonly geoRegions?: readonly GeoRegion[];
 }
 
 /**
@@ -504,6 +507,7 @@ export interface MockWebAppClientOptions {
 export type MockWebAppClient = IWebAppClient & {
     readonly settings: Record<string, string>;
     readonly webApps: { [K in keyof IWebAppClient['webApps']]: Mock<IWebAppClient['webApps'][K]> };
+    readonly geoRegions: { [K in keyof IWebAppClient['geoRegions']]: Mock<IWebAppClient['geoRegions'][K]> };
 };
 
 /**
@@ -531,7 +535,6 @@ export function createMockWebAppClient(options?: MockWebAppClientOptions): MockW
                 const result = options?.functions?.find(fn => fn.name?.split('/').at(-1) === functionName);
                 return result ? Promise.resolve(result) : Promise.reject(new Error('Function not found.'));
             }),
-            deleteFunction: mock.fn(() => Promise.resolve()),
             listFunctionKeys: mock.fn(() => Promise.resolve({ properties: {} })),
             listHostKeys: mock.fn(() => Promise.resolve({ masterKey: 'mock-master-key' })),
             listFunctionSecrets: mock.fn(() => Promise.resolve({})),
@@ -544,6 +547,9 @@ export function createMockWebAppClient(options?: MockWebAppClientOptions): MockW
                 Object.assign(settings, appSettings.properties);
                 return Promise.resolve({ properties: { ...settings } });
             }),
+        },
+        geoRegions: {
+            list: mock.fn(() => pagesOf(options?.geoRegions ?? [])),
         },
     };
 }
